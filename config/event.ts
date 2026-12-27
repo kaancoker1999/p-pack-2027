@@ -35,7 +35,7 @@ export const event = {
    * ödeme siteden alınmaz. Her kademe 'until' anına kadar geçerlidir (İstanbul saati).
    */
   prices: [
-    { until: '2027-01-01T06:00:00+03:00', TRY: 3000, EUR: 60 }, // 2 Aralık 2026'dan itibaren tek fiyat (eski kademeler: 2000/2500)
+    { until: '2027-01-01T06:00:00+03:00', TRY: 4000, EUR: 80 }, // 28 Aralık 2026'dan itibaren tek fiyat (önceki: 3000/60)
   ],
 
   minAge: 18,
