@@ -14,6 +14,6 @@ export async function audit(admin: string, action: string, target: string | null
 export async function recentAudit(limit = 200): Promise<AuditEntry[]> {
   const store = kv();
   const keys = (await store.list('log/')).sort().reverse().slice(0, limit);
-  const entries = await Promise.all(keys.map((k) => store.get<AuditEntry>(k)));
+  const entries = await Promise.all(keys.map((k) => store.get<AuditEntry>(k, { exists: true })));
   return entries.filter((e): e is AuditEntry => e !== null);
 }

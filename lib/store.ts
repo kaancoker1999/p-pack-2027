@@ -8,7 +8,8 @@ import path from 'path';
  * - Kendi bilgisayarınızda (LOCAL_STORE=1): .dev-data/store klasöründe JSON dosyaları.
  */
 export type KV = {
-  get<T>(key: string): Promise<T | null>;
+  /** exists: anahtar az önce list() ile geldiyse varlık sorgusu atlanır (istek sayısı yarıya iner). */
+  get<T>(key: string, opts?: { exists?: boolean }): Promise<T | null>;
   /** onlyIfNew: anahtar zaten varsa yazmaz ve false döner. */
   set(key: string, value: unknown, opts?: { onlyIfNew?: boolean }): Promise<boolean>;
   del(key: string): Promise<void>;
@@ -23,10 +24,10 @@ function withTimeout<T>(p: Promise<T>, ms = 10_000): Promise<T> {
 function blobStore(): KV {
   const store = getStore({ name: 'party', consistency: 'strong' });
   return {
-    async get(key) {
+    async get(key, opts) {
       // Olmayan bir anahtarda store.get() Netlify'ın Next.js çalışma ortamında yanıt vermeden takılıyor
       // (canlıda ölçüldü). Bu yüzden önce hafif bir varlık sorgusu yapılır; yoksa null döner.
-      if (!(await withTimeout(store.getMetadata(key)))) return null;
+      if (!opts?.exists && !(await withTimeout(store.getMetadata(key)))) return null;
       return withTimeout(store.get(key, { type: 'json' }));
     },
     async set(key, value, opts) {
@@ -80,8 +81,11 @@ function fileStore(): KV {
   };
 }
 
-let cached: KV | null = null;
+/**
+ * Sonucu modül düzeyinde SAKLAMAYIN: Netlify Blobs erişim anahtarı kısa ömürlüdür ve getStore() çağrılırken okunur.
+ * Saklanan depo, sunucu uzun süre açık kalınca "Token expired" hatası verir (28 Aralık 2026'da canlıda yaşandı).
+ */
 export function kv(): KV {
   // Dosya deposu yalnızca açıkça istenirse kullanılır; böylece yayında yanlışlıkla geçici diske yazılmaz.
-  return (cached ??= process.env.LOCAL_STORE === '1' ? fileStore() : blobStore());
+  return process.env.LOCAL_STORE === '1' ? fileStore() : blobStore();
 }

@@ -39,7 +39,7 @@ export async function createRegistration(input: NewRegistration): Promise<{ row:
 export async function listRegistrations(): Promise<Registration[]> {
   const store = kv();
   const keys = await store.list('reg/');
-  const rows = await Promise.all(keys.map((k) => store.get<Registration>(k)));
+  const rows = await Promise.all(keys.map((k) => store.get<Registration>(k, { exists: true })));
   return rows.filter((r): r is Registration => r !== null).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
