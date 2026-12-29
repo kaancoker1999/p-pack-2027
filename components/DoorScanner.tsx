@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { todaysPrice } from '@/lib/format';
 
 type Guest = { code: string; name: string; invitedBy: string; paid: boolean; inside: boolean };
 type Result =
@@ -30,7 +31,7 @@ const LOOK = {
   ERROR: { bg: 'bg-neutral-800', icon: '!', title: 'BAĞLANTI HATASI' },
 } as const;
 
-/** staff: kapı görevlisi. Ödeme işaretleyemez, giriş geri alamaz, admin paneline gidemez. */
+/** staff: kapı görevlisi. Kapıda ödemeyi işaretler; giriş geri alamaz, admin paneline gidemez. */
 export default function DoorScanner({ staff = false }: { staff?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const lock = useRef(false);
@@ -285,8 +286,12 @@ export default function DoorScanner({ staff = false }: { staff?: boolean }) {
           )}
           {result.result === 'INVALID' && <span className="text-lg">Bu kod listede yok. İsimle arayın.</span>}
           {result.result === 'ERROR' && <span className="text-lg">İnterneti kontrol edip tekrar okutun.</span>}
-          {result.result === 'UNPAID' && staff && <span className="text-xl">İçeri alma, organizatörü çağır.</span>}
-          {result.result === 'UNPAID' && !staff && (
+          {result.result === 'UNPAID' && todaysPrice('tr') && (
+            <span className="text-2xl font-bold">
+              Ücret: {todaysPrice('tr')} / {todaysPrice('en')}
+            </span>
+          )}
+          {result.result === 'UNPAID' && (
             <div className="mt-2 flex w-full max-w-xs flex-col gap-3">
               <button disabled={checking} onClick={() => submit(result.code, 'cash')} className="rounded-full bg-white px-6 py-4 font-semibold text-black disabled:opacity-50">
                 Nakit aldım, içeri al
@@ -303,7 +308,7 @@ export default function DoorScanner({ staff = false }: { staff?: boolean }) {
             }}
             className="mt-4 rounded-full border-2 border-white px-8 py-3 font-semibold"
           >
-            {result.result === 'UNPAID' && !staff ? 'İçeri alma' : 'Sıradaki'}
+            {result.result === 'UNPAID' ? 'İçeri alma' : 'Sıradaki'}
           </button>
         </div>
       )}

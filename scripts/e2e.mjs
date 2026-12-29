@@ -149,7 +149,10 @@ check('linksiz kapı sayfasında okutma yok', (await page('/kapi')).includes('Ka
 check('kapı görevlisi okutabilir ve liste görür', (await (await door({ code: johnCode }, staff)).json()).result === 'USED' && (await fetch(`${BASE}/api/door`, { headers: { cookie: staff } })).status === 200);
 const adminAs = staff.replace('ppack_door=', 'ppack_session=');
 check('kapı görevlisi admin paneline giremez', (await Promise.all([staff, adminAs].flatMap((c) => [fetch(`${BASE}/admin`, { headers: { cookie: c }, redirect: 'manual' }), fetch(`${BASE}/api/admin/export`, { headers: { cookie: c } })]))).map((r) => r.status).join() === '307,401,307,401');
-check('kapı görevlisi ödeme işaretleyemez, giriş geri alamaz', (await door({ code: johnCode, payment: 'cash' }, staff)).status === 403 && (await send('DELETE', '/api/door', { code: johnCode }, staff)).status === 401);
+const mehmetCode = codeFor(fresh, idOf(fresh, 'Mehmet Ali'));
+check('kapı görevlisi ödemeyi işaretleyip içeri alır', (await (await door({ code: mehmetCode }, staff)).json()).result === 'UNPAID' && (await (await door({ code: mehmetCode, payment: 'cash' }, staff)).json()).result === 'OK');
+check('kapıdaki ödeme listeye ve işlem kaydına "kapı" adıyla geçer', (await page('/api/admin/export', admin)).includes('"Derin Kılıç","Nakit"') && (await page('/admin', admin)).includes('\\"admin\\":\\"kapı\\",\\"action\\":\\"registration.payment\\"'));
+check('kapı görevlisi giriş geri alamaz', (await send('DELETE', '/api/door', { code: johnCode }, staff)).status === 401);
 const idZeynep = idOf(fresh, 'Zeynep');
 const zOld = codeFor(fresh, idZeynep);
 await send('DELETE', `/api/admin/registrations/${idZeynep}`, null, admin);

@@ -26,11 +26,10 @@ export const GET = doorRoute(async () => {
   });
 });
 
-/** Kodu okut / kişiyi içeri al. payment verilirse ödeme de işaretlenir (yalnızca adminler). */
+/** Kodu okut / kişiyi içeri al. payment verilirse ödeme de işaretlenir (görevli de yapabilir; işlem kaydına 'kapı' adıyla geçer). */
 export const POST = doorRoute(async (req, session) => {
   const parsed = await parseJson(req, enterSchema);
   if ('error' in parsed) return parsed.error;
-  if (parsed.data.payment && session.role !== 'admin') return fail('forbidden', 403);
   return json(await enter(parsed.data.code, session.user, parsed.data.payment));
 });
 
