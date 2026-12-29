@@ -1,8 +1,8 @@
 import QRCode from 'qrcode';
 import type { Metadata } from 'next';
 import { event } from '@/config/event';
-import { getDict } from '@/i18n';
-import { getLocale } from '@/i18n/server';
+import { cookies } from 'next/headers';
+import { DEFAULT_LOCALE, LOCALE_COOKIE, getDict, isLocale } from '@/i18n';
 import PageShell from '@/components/PageShell';
 import { siteUrl } from '@/lib/env';
 import { formatEventDate, formatEventTime } from '@/lib/format';
@@ -20,7 +20,9 @@ export const metadata: Metadata = {
 /** Misafirin kendi QR kodu. Bağlantıyı açmak kodu KULLANMAZ; yalnızca kapıdaki okutma kullanır. */
 export default async function PassPage({ params }: { params: Promise<{ code: string }> }) {
   const row = await findByCode((await params).code);
-  const locale = row?.locale ?? (await getLocale());
+  // Misafir sayfada dili kendisi değiştirdiyse o, yoksa panelde seçilen dil
+  const chosen = (await cookies()).get(LOCALE_COOKIE)?.value;
+  const locale = isLocale(chosen) ? chosen : (row?.locale ?? DEFAULT_LOCALE);
   const t = getDict(locale);
   const paid = row !== null && row.payment !== 'unpaid';
 

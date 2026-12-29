@@ -85,6 +85,7 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   // Sunucudan yanıt gelene kadar seçimi hemen göstermek için
   const [pending, setPending] = useState<Record<string, Payment>>({});
+  const [pendingLocale, setPendingLocale] = useState<Record<string, 'tr' | 'en'>>({});
   const [pendingSent, setPendingSent] = useState<Record<string, boolean>>({});
   const [pendingGender, setPendingGender] = useState<Record<string, Gender>>({});
 
@@ -94,11 +95,12 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
         ...r,
         payment: pending[r.id] ?? r.payment,
         sent: pendingSent[r.id] ?? r.sent,
+        locale: pendingLocale[r.id] ?? r.locale,
         // Renk: elle düzeltme varsa o, yoksa isimden tahmin
         g: pendingGender[r.id] ?? r.gender ?? guessGender(r.firstName),
         guessed: !(pendingGender[r.id] ?? r.gender),
       })),
-    [data.registrations, pending, pendingSent, pendingGender],
+    [data.registrations, pending, pendingSent, pendingLocale, pendingGender],
   );
 
   const perInviter = useMemo(() => {
@@ -165,6 +167,23 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
     } catch {
       setPendingSent((p) => ({ ...p, [r.id]: false }));
       setFlash({ ok: false, text: `${r.firstName} ${r.lastName}: "yollandı" işareti kaydedilemedi.` });
+    }
+  }
+
+  /** WhatsApp mesajının ve kod sayfasının dili */
+  async function changeLocale(r: Registration, locale: 'tr' | 'en') {
+    const before = r.locale;
+    setPendingLocale((p) => ({ ...p, [r.id]: locale }));
+    try {
+      const res = await fetch(`/api/admin/registrations/${r.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ locale }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      setPendingLocale((p) => ({ ...p, [r.id]: before }));
+      setFlash({ ok: false, text: `${r.firstName} ${r.lastName}: dil kaydedilemedi.` });
     }
   }
 
@@ -404,7 +423,7 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
 
       {tab === 'list' && (
         <div className="mt-3 overflow-x-auto rounded-2xl border border-white/10">
-          <table className="w-full min-w-[900px] text-left text-sm">
+          <table className="w-full min-w-[1000px] text-left text-sm">
             <thead className="bg-white/[0.04] text-[11px] uppercase tracking-wider text-white/50">
               <tr>
                 {['İsim', 'Soyad', 'Giriş kodu', 'Telefon', 'Referans kişisi', 'Ödeme durumu', 'Kayıt zamanı', ''].map((h) => (
@@ -433,6 +452,19 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
                       <span className="text-white/50">Ödeme bekliyor</span>
                     ) : (
                       <span className="flex items-center gap-3">
+                        <span role="group" aria-label={`${r.firstName} ${r.lastName} mesaj dili`} className="flex rounded-full border border-white/20 p-0.5 font-semibold">
+                          {(['tr', 'en'] as const).map((l) => (
+                            <button
+                              key={l}
+                              type="button"
+                              aria-pressed={r.locale === l}
+                              onClick={() => r.locale !== l && changeLocale(r, l)}
+                              className={`rounded-full px-2.5 py-1 ${r.locale === l ? 'bg-gold text-black' : 'text-white/60'}`}
+                            >
+                              {l === 'tr' ? 'TR' : 'EN'}
+                            </button>
+                          ))}
+                        </span>
                         <a
                           href={waLink(r)}
                           target="_blank"

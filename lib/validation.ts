@@ -37,10 +37,10 @@ export const adminLoginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
-/** Admin güncellemesi: ödeme durumu ve/veya parti listesindeki renk (cinsiyet) */
+/** Admin güncellemesi: ödeme durumu parti listesindeki renk (cinsiyet) ve/veya giriş kodunun dili */
 export const registrationPatchSchema = z
-  .object({ payment: z.enum(['unpaid', 'cash', 'iban']).optional(), gender: z.enum(['m', 'f', 'u']).optional() })
-  .refine((v) => v.payment !== undefined || v.gender !== undefined, 'empty');
+  .object({ payment: z.enum(['unpaid', 'cash', 'iban']).optional(), gender: z.enum(['m', 'f', 'u']).optional(), locale: z.enum(['tr', 'en']).optional() })
+  .refine((v) => v.payment !== undefined || v.gender !== undefined || v.locale !== undefined, 'empty');
 
 /** Kayıt kimliği: telefonun rakamları */
 export const registrationIdSchema = z.string().regex(/^\d{8,15}$/);

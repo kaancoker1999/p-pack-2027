@@ -46,7 +46,7 @@ export async function listRegistrations(): Promise<Registration[]> {
 /** Ödeme durumunu ve/veya parti listesindeki rengi günceller; ödeme değişikliği kayda geçer. */
 export async function updateRegistration(
   id: string,
-  patch: { payment?: Payment; gender?: 'm' | 'f' | 'u' },
+  patch: { payment?: Payment; gender?: 'm' | 'f' | 'u'; locale?: 'tr' | 'en' },
   admin: string,
 ): Promise<boolean> {
   const store = kv();
