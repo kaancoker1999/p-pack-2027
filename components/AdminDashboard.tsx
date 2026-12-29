@@ -25,6 +25,8 @@ type LogEntry = { id: number; admin: string; action: string; details: Record<str
 
 export type AdminData = {
   user: string;
+  /** Kapı görevlisine yollanan özel link */
+  doorUrl: string;
   capacity: number;
   inviters: string[];
   registrations: Registration[];
@@ -65,6 +67,8 @@ const waLink = (r: Registration) => {
       : `Selam ${r.firstName}! 🎉 Istanbul 2027 giriş kodun burada:\n${r.passUrl}\n\nKapıda QR kodu göstermen yeterli. Kod sana özel ve tek kullanımlık, lütfen kimseyle paylaşma.\n31 Aralık, 22:00, Vaniköy Evleri`;
   return `https://wa.me/${r.id}?text=${encodeURIComponent(text)}`;
 };
+const doorShare = (url: string) =>
+  `https://wa.me/?text=${encodeURIComponent(`Istanbul 2027 kapı ekranı:\n${url}\n\nLinki aç, kameraya izin ver ve gelenlerin QR kodunu okut. Yeşil: girebilir. Kırmızı: giremez.\nBu linki kimseyle paylaşma.`)}`;
 const byName = (a: Registration, b: Registration) =>
   a.firstName.localeCompare(b.firstName, 'tr') || a.lastName.localeCompare(b.lastName, 'tr');
 
@@ -220,6 +224,9 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
         <div className="flex flex-wrap gap-2 text-sm">
           <a href="/admin/kapi" className="rounded-full bg-gold px-4 py-2 font-semibold text-black">
             Kapı ekranı
+          </a>
+          <a href={doorShare(data.doorUrl)} target="_blank" rel="noreferrer" className="rounded-full bg-emerald-600 px-4 py-2 font-semibold text-white">
+            Kapı linkini yolla
           </a>
           <a href="/api/admin/export" className="rounded-full border border-gold/60 px-4 py-2 text-gold hover:bg-gold/10">
             ↓ Parti listesi (CSV)

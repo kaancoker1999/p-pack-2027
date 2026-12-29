@@ -4,7 +4,7 @@ import AdminDashboard, { type AdminData } from '@/components/AdminDashboard';
 import { recentAudit } from '@/lib/audit';
 import { requireAdmin } from '@/lib/auth';
 import { siteUrl } from '@/lib/env';
-import { enteredIds, passCode, sentIds } from '@/lib/pass';
+import { doorToken, enteredIds, passCode, sentIds } from '@/lib/pass';
 import { listRegistrations } from '@/lib/registrations';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +17,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   const data: AdminData = {
     user: session.user,
+    doorUrl: `${siteUrl()}/kapi/ac/${doorToken()}`,
     capacity: event.capacity,
     inviters: [...event.inviters],
     registrations: registrations.map(({ id, firstName, lastName, phone, invitedBy, payment, gender, createdAt, locale }) => ({

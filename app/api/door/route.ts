@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { adminRoute } from '@/lib/admin-api';
+import { adminRoute, doorRoute } from '@/lib/admin-api';
 import { audit } from '@/lib/audit';
 import { fail, json, parseJson } from '@/lib/http';
 import { enter, enteredIds, findByCode, passCode, undoEntry } from '@/lib/pass';
@@ -11,7 +11,7 @@ const enterSchema = z.object({ code: z.string().max(200), payment: z.enum(['cash
 const undoSchema = z.object({ code: z.string().max(200) });
 
 /** Kapı listesi: isimle arama ve içerideki kişi sayısı. Telefon numarası içermez. */
-export const GET = adminRoute(async () => {
+export const GET = doorRoute(async () => {
   const [rows, inside] = await Promise.all([listRegistrations(), enteredIds()]);
   return json({
     guests: rows
@@ -26,10 +26,11 @@ export const GET = adminRoute(async () => {
   });
 });
 
-/** Kodu okut / kişiyi içeri al. payment verilirse ödeme de işaretlenir (kapıda ödeme). */
-export const POST = adminRoute(async (req, session) => {
+/** Kodu okut / kişiyi içeri al. payment verilirse ödeme de işaretlenir (yalnızca adminler). */
+export const POST = doorRoute(async (req, session) => {
   const parsed = await parseJson(req, enterSchema);
   if ('error' in parsed) return parsed.error;
+  if (parsed.data.payment && session.role !== 'admin') return fail('forbidden', 403);
   return json(await enter(parsed.data.code, session.user, parsed.data.payment));
 });
 

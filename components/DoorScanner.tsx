@@ -30,7 +30,8 @@ const LOOK = {
   ERROR: { bg: 'bg-neutral-800', icon: '!', title: 'BAĞLANTI HATASI' },
 } as const;
 
-export default function DoorScanner() {
+/** staff: kapı görevlisi. Ödeme işaretleyemez, giriş geri alamaz, admin paneline gidemez. */
+export default function DoorScanner({ staff = false }: { staff?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const lock = useRef(false);
   const last = useRef({ code: '', at: 0 });
@@ -42,19 +43,19 @@ export default function DoorScanner() {
   const [cameraRun, setCameraRun] = useState(0);
 
   const call = useCallback(async (method: 'GET' | 'POST' | 'DELETE', body?: object) => {
-    const res = await fetch('/api/admin/door', {
+    const res = await fetch('/api/door', {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
     });
     if (res.status === 401) {
-      window.location.assign('/admin/login?next=/admin/kapi');
+      window.location.assign(staff ? '/kapi' : '/admin/login?next=/admin/kapi');
       throw new Error('401');
     }
     if (!res.ok) throw new Error(String(res.status));
     return res.json();
-  }, []);
+  }, [staff]);
 
   const refresh = useCallback(async () => {
     try {
@@ -193,9 +194,13 @@ export default function DoorScanner() {
       <header className="flex items-center justify-between gap-3">
         <div>
           <p className="font-logo text-lg font-bold tracking-[0.15em] text-gold">Istanbul 2027</p>
-          <a href="/admin" className="text-xs text-white/60 underline underline-offset-4">
-            ← Admin paneli
-          </a>
+          {staff ? (
+            <p className="text-xs text-white/60">Kapı</p>
+          ) : (
+            <a href="/admin" className="text-xs text-white/60 underline underline-offset-4">
+              ← Admin paneli
+            </a>
+          )}
         </div>
         <div className="rounded-2xl border border-gold/50 px-4 py-2 text-right">
           <p className="text-[11px] text-white/60">İçeride / ödeyen</p>
@@ -243,7 +248,9 @@ export default function DoorScanner() {
                   {g.invitedBy} · {g.inside ? 'içeride' : g.paid ? 'ödedi' : 'ödemedi'}
                 </p>
               </div>
-              {g.inside ? (
+              {g.inside && staff ? (
+                <span className="shrink-0 text-sm text-white/60">İçeride</span>
+              ) : g.inside ? (
                 <button onClick={() => undo(g)} className="shrink-0 rounded-full border border-white/25 px-4 py-2 text-sm">
                   Geri al
                 </button>
@@ -278,7 +285,8 @@ export default function DoorScanner() {
           )}
           {result.result === 'INVALID' && <span className="text-lg">Bu kod listede yok. İsimle arayın.</span>}
           {result.result === 'ERROR' && <span className="text-lg">İnterneti kontrol edip tekrar okutun.</span>}
-          {result.result === 'UNPAID' && (
+          {result.result === 'UNPAID' && staff && <span className="text-xl">İçeri alma, organizatörü çağır.</span>}
+          {result.result === 'UNPAID' && !staff && (
             <div className="mt-2 flex w-full max-w-xs flex-col gap-3">
               <button disabled={checking} onClick={() => submit(result.code, 'cash')} className="rounded-full bg-white px-6 py-4 font-semibold text-black disabled:opacity-50">
                 Nakit aldım, içeri al
@@ -295,7 +303,7 @@ export default function DoorScanner() {
             }}
             className="mt-4 rounded-full border-2 border-white px-8 py-3 font-semibold"
           >
-            {result.result === 'UNPAID' ? 'İçeri alma' : 'Sıradaki'}
+            {result.result === 'UNPAID' && !staff ? 'İçeri alma' : 'Sıradaki'}
           </button>
         </div>
       )}

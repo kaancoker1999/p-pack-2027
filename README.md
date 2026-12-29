@@ -13,6 +13,7 @@ misafir adını, soyadını, telefonunu ve referans kişisini bırakır; gerisin
 | `/register` | Kayıt formu: isim, soyad, telefon, referans kişisi |
 | `/admin` | Kayıtlar (en yeni üstte), isme göre sıralı parti listesi, ödeme durumu (ödenmedi / nakit / IBAN), arama, filtre, silme, CSV, işlem kaydı |
 | `/admin/kapi` | Kapı ekranı: kamerayla QR okutma, isimle arama, kapıda ödeme, giriş geri alma |
+| `/kapi` | Kapı görevlisinin ekranı: yalnızca okutma ve isimle arama. Panelden yollanan özel linkle (`/kapi/ac/...`) açılır |
 | `/kod/<kod>` | Misafirin kişiye özel giriş QR'ı (yalnızca ödeyenlerde görünür) |
 | `/kvkk` | Aydınlatma metni |
 

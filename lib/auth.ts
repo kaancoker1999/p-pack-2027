@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
-import { SESSION_COOKIE, verifySessionToken, type Session } from './session';
+import { DOOR_COOKIE, SESSION_COOKIE, verifySessionToken, type Session } from './session';
 
 // Kullanıcı bulunamadığında da bcrypt çalıştırıp süre farkından kullanıcı adı sızmasını önler.
 const DUMMY_HASH = bcrypt.hashSync('ppack-dummy-password', 10);
@@ -33,4 +33,12 @@ export async function getSession(): Promise<Session | null> {
 export async function requireAdmin(): Promise<Session | null> {
   const s = await getSession();
   return s?.role === 'admin' ? s : null;
+}
+
+/** Kapı ekranını kullanabilenler: admin ya da kapı görevlisi (yalnızca okutma ve isimle arama). */
+export async function requireDoor(): Promise<Session | null> {
+  const admin = await requireAdmin();
+  if (admin) return admin;
+  const s = await verifySessionToken((await cookies()).get(DOOR_COOKIE)?.value);
+  return s?.role === 'door' ? s : null;
 }

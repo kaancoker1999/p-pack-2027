@@ -112,14 +112,14 @@ check('John → kız olarak düzeltilebilir', (await send('PATCH', `/api/admin/r
 
 step('5d. Giriş kodları ve kapı');
 const codeFor = (html, idv) => html.slice(html.indexOf(`\\"id\\":\\"${idv}\\"`)).match(/\/kod\/([0-9a-f]{32})/)?.[1];
-const door = (body, cookie = admin) => post('/api/admin/door', body, cookie);
+const door = (body, cookie = admin) => post('/api/door', body, cookie);
 const scan = async (body) => (await door(body)).json();
 const fresh = await page('/admin', admin);
 const kaanCode = codeFor(fresh, idKaan);
 const johnCode = codeFor(fresh, idJohn);
 const allCodes = [...fresh.matchAll(/\/kod\/([0-9a-f]{32})/g)].map((m) => m[1]);
 check('her kişinin kodu farklı (5)', new Set(allCodes).size === 5, String(new Set(allCodes).size));
-check('girişsiz okutma, liste, geri alma, yollandı → 401', (await Promise.all([door({ code: johnCode }, null), fetch(`${BASE}/api/admin/door`), send('DELETE', '/api/admin/door', { code: johnCode }), post(`/api/admin/registrations/${idJohn}/sent`)])).every((r) => r.status === 401));
+check('girişsiz okutma, liste, geri alma, yollandı → 401', (await Promise.all([door({ code: johnCode }, null), fetch(`${BASE}/api/door`), send('DELETE', '/api/door', { code: johnCode }), post(`/api/admin/registrations/${idJohn}/sent`)])).every((r) => r.status === 401));
 const doorRedirect = await fetch(`${BASE}/admin/kapi`, { redirect: 'manual' });
 check('girişsiz kapı ekranı login sayfasına, sonra geri döner', doorRedirect.status === 307 && doorRedirect.headers.get('location').includes('next='));
 const johnPage = await page(`/kod/${johnCode}`);
@@ -137,10 +137,19 @@ check('ikinci okutma: zaten girdi + saat', again.result === 'USED' && !!again.at
 check('kod sayfası kullanıldığını gösterir', (await page(`/kod/${johnCode}`)).includes('already been used'));
 check('ödemeyen giremez', (await scan({ code: kaanCode })).result === 'UNPAID');
 check('kapıda ödeme: nakit işaretlenir ve girer', (await scan({ code: kaanCode, payment: 'cash' })).result === 'OK' && (await page('/api/admin/export', admin)).includes('"Kaan","Çoker"," +90 532 111 22 33","Kaan Çoker","Nakit"'));
-const list = await (await fetch(`${BASE}/api/admin/door`, { headers: { cookie: admin } })).text();
+const list = await (await fetch(`${BASE}/api/door`, { headers: { cookie: admin } })).text();
 check('kapı listesi: 2 içeride, telefon numarası yok', JSON.parse(list).guests.filter((g) => g.inside).length === 2 && !list.includes('5321112233'));
-check('giriş geri alınınca kod yeniden geçer', (await send('DELETE', '/api/admin/door', { code: johnCode }, admin)).status === 200 && (await scan({ code: johnCode })).result === 'OK');
+check('giriş geri alınınca kod yeniden geçer', (await send('DELETE', '/api/door', { code: johnCode }, admin)).status === 200 && (await scan({ code: johnCode })).result === 'OK');
 check('"yollandı" işareti panelde görünür', (await post(`/api/admin/registrations/${idJohn}/sent`, {}, admin)).status === 200 && (await page('/admin', admin)).includes('\\"sent\\":true'));
+const doorUrl = fresh.match(/\/kapi\/ac\/[0-9a-f]{32}/)?.[0];
+const open = async (p) => cookieOf(await fetch(BASE + p, { redirect: 'manual' }));
+const staff = await open(doorUrl);
+check('kapı linki oturum açar, yanlış link açmaz', staff.startsWith('ppack_door=') && (await open('/kapi/ac/' + 'a'.repeat(32))) === '');
+check('linksiz kapı sayfasında okutma yok', (await page('/kapi')).includes('Kapı ekranı kapalı') && !(await page('/kapi', staff)).includes('Kapı ekranı kapalı'));
+check('kapı görevlisi okutabilir ve liste görür', (await (await door({ code: johnCode }, staff)).json()).result === 'USED' && (await fetch(`${BASE}/api/door`, { headers: { cookie: staff } })).status === 200);
+const adminAs = staff.replace('ppack_door=', 'ppack_session=');
+check('kapı görevlisi admin paneline giremez', (await Promise.all([staff, adminAs].flatMap((c) => [fetch(`${BASE}/admin`, { headers: { cookie: c }, redirect: 'manual' }), fetch(`${BASE}/api/admin/export`, { headers: { cookie: c } })]))).map((r) => r.status).join() === '307,401,307,401');
+check('kapı görevlisi ödeme işaretleyemez, giriş geri alamaz', (await door({ code: johnCode, payment: 'cash' }, staff)).status === 403 && (await send('DELETE', '/api/door', { code: johnCode }, staff)).status === 401);
 const idZeynep = idOf(fresh, 'Zeynep');
 const zOld = codeFor(fresh, idZeynep);
 await send('DELETE', `/api/admin/registrations/${idZeynep}`, null, admin);

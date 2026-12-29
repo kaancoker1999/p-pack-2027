@@ -40,6 +40,10 @@ export async function findByCode(raw: string): Promise<Registration | null> {
   return row && timingSafeEqual(mac(row), block.subarray(8)) ? row : null;
 }
 
+/** Kapı görevlisinin linkindeki gizli parça */
+export const doorToken = () => secret('door-link').toString('hex').slice(0, 32);
+export const isDoorToken = (t: string) => CODE_RE.test(t) && timingSafeEqual(Buffer.from(t), Buffer.from(doorToken()));
+
 type Stamp = { at: string; by: string };
 export const getEntry = (id: string) => kv().get<Stamp>(`in/${id}`);
 
