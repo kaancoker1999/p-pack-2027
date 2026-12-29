@@ -15,6 +15,11 @@ type Registration = {
   /** Elle düzeltilmiş cinsiyet; null ise isimden tahmin edilir */
   gender: Gender | null;
   createdAt: string;
+  locale: 'tr' | 'en';
+  /** Misafirin giriş kodu sayfası (yalnızca ödeyenlerde çalışır) */
+  passUrl: string;
+  sent: boolean;
+  inside: boolean;
 };
 type LogEntry = { id: number; admin: string; action: string; details: Record<string, unknown> | null; at: string };
 
@@ -42,6 +47,7 @@ const ACTIONS: Record<string, string> = {
   'admin.login': 'Admin girişi',
   'registration.delete': 'Kayıt silindi',
   'registration.payment': 'Ödeme durumu değişti',
+  'door.undo': 'Kapı girişi geri alındı',
   'registrations.export': 'Parti listesi indirildi',
 };
 
@@ -52,6 +58,13 @@ const prettyPhone = (p: string) => {
   const m = p.match(/^\+90(\d{3})(\d{3})(\d{2})(\d{2})$/);
   return m ? `+90 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : p;
 };
+const waLink = (r: Registration) => {
+  const text =
+    r.locale === 'en'
+      ? `Hi ${r.firstName}! 🎉 Here is your entry code for Istanbul 2027:\n${r.passUrl}\n\nShow the QR code at the door. It is yours only and works once, so please don't share it.\n31 December, 22:00, Vaniköy Evleri`
+      : `Selam ${r.firstName}! 🎉 Istanbul 2027 giriş kodun burada:\n${r.passUrl}\n\nKapıda QR kodu göstermen yeterli. Kod sana özel ve tek kullanımlık, lütfen kimseyle paylaşma.\n31 Aralık, 22:00, Vaniköy Evleri`;
+  return `https://wa.me/${r.id}?text=${encodeURIComponent(text)}`;
+};
 const byName = (a: Registration, b: Registration) =>
   a.firstName.localeCompare(b.firstName, 'tr') || a.lastName.localeCompare(b.lastName, 'tr');
 
@@ -60,11 +73,12 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
   const [tab, setTab] = useState<'list' | 'party' | 'log'>('party');
   const [q, setQ] = useState(initialQuery);
   const [inviter, setInviter] = useState('ALL');
-  const [payFilter, setPayFilter] = useState<'ALL' | 'PAID' | 'unpaid'>('ALL');
+  const [payFilter, setPayFilter] = useState<'ALL' | 'PAID' | 'unpaid' | 'NOTSENT'>('ALL');
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   // Sunucudan yanıt gelene kadar seçimi hemen göstermek için
   const [pending, setPending] = useState<Record<string, Payment>>({});
+  const [pendingSent, setPendingSent] = useState<Record<string, boolean>>({});
   const [pendingGender, setPendingGender] = useState<Record<string, Gender>>({});
 
   const regs = useMemo(
@@ -72,11 +86,12 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
       data.registrations.map((r) => ({
         ...r,
         payment: pending[r.id] ?? r.payment,
+        sent: pendingSent[r.id] ?? r.sent,
         // Renk: elle düzeltme varsa o, yoksa isimden tahmin
         g: pendingGender[r.id] ?? r.gender ?? guessGender(r.firstName),
         guessed: !(pendingGender[r.id] ?? r.gender),
       })),
-    [data.registrations, pending, pendingGender],
+    [data.registrations, pending, pendingSent, pendingGender],
   );
 
   const perInviter = useMemo(() => {
@@ -98,6 +113,7 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
       if (inviter !== 'ALL' && r.invitedBy !== inviter) return false;
       if (payFilter === 'PAID' && r.payment === 'unpaid') return false;
       if (payFilter === 'unpaid' && r.payment !== 'unpaid') return false;
+      if (payFilter === 'NOTSENT' && (r.payment === 'unpaid' || r.sent)) return false;
       if (!needle) return true;
       if (norm(`${r.firstName} ${r.lastName} ${r.invitedBy}`).includes(needle)) return true;
       return digits.length >= 3 && r.phone.replace(/\D/g, '').includes(digits);
@@ -130,6 +146,18 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
         const { [r.id]: _drop, ...rest } = p;
         return rest;
       });
+    }
+  }
+
+  /** WhatsApp linkin kendisiyle açılır; burada yalnızca "yollandı" işareti konur. */
+  async function recordSent(r: Registration) {
+    setPendingSent((p) => ({ ...p, [r.id]: true }));
+    try {
+      const res = await fetch(`/api/admin/registrations/${r.id}/sent`, { method: 'POST', keepalive: true });
+      if (!res.ok) throw new Error();
+    } catch {
+      setPendingSent((p) => ({ ...p, [r.id]: false }));
+      setFlash({ ok: false, text: `${r.firstName} ${r.lastName}: "yollandı" işareti kaydedilemedi.` });
     }
   }
 
@@ -190,6 +218,9 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
           <p className="text-xs text-white/50">Admin paneli · {data.user}</p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
+          <a href="/admin/kapi" className="rounded-full bg-gold px-4 py-2 font-semibold text-black">
+            Kapı ekranı
+          </a>
           <a href="/api/admin/export" className="rounded-full border border-gold/60 px-4 py-2 text-gold hover:bg-gold/10">
             ↓ Parti listesi (CSV)
           </a>
@@ -270,6 +301,7 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
               <option value="ALL">Herkes</option>
               <option value="PAID">Ödemişler</option>
               <option value="unpaid">Ödememişler</option>
+              <option value="NOTSENT">Kodu yollanacaklar</option>
             </select>
           </>
         )}
@@ -334,10 +366,10 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
 
       {tab === 'list' && (
         <div className="mt-3 overflow-x-auto rounded-2xl border border-white/10">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-white/[0.04] text-[11px] uppercase tracking-wider text-white/50">
               <tr>
-                {['İsim', 'Soyad', 'Telefon', 'Referans kişisi', 'Ödeme durumu', 'Kayıt zamanı', ''].map((h) => (
+                {['İsim', 'Soyad', 'Giriş kodu', 'Telefon', 'Referans kişisi', 'Ödeme durumu', 'Kayıt zamanı', ''].map((h) => (
                   <th key={h} className="px-3 py-3 font-medium">
                     {h}
                   </th>
@@ -347,7 +379,7 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-3 py-10 text-center text-white/50">
+                  <td colSpan={8} className="px-3 py-10 text-center text-white/50">
                     Kayıt bulunamadı.
                   </td>
                 </tr>
@@ -356,6 +388,26 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
                 <tr key={r.id} className="border-t border-white/10">
                   <td className="px-3 py-3 font-medium">{r.firstName}</td>
                   <td className="px-3 py-3 font-medium">{r.lastName}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-xs">
+                    {r.payment === 'unpaid' ? (
+                      <span className="text-white/50">Ödeme bekliyor</span>
+                    ) : (
+                      <span className="flex items-center gap-3">
+                        <a
+                          href={waLink(r)}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={() => recordSent(r)}
+                          className={`rounded-full px-3 py-1.5 font-semibold ${r.sent || r.inside ? 'border border-white/20 text-white/70' : 'bg-emerald-600 text-white'}`}
+                        >
+                          {r.inside ? 'İçeride ✓' : r.sent ? 'Yollandı ✓ (tekrar)' : "WhatsApp'tan yolla"}
+                        </a>
+                        <a href={r.passUrl} target="_blank" rel="noreferrer" className="text-white/70 underline underline-offset-4">
+                          Kodu gör
+                        </a>
+                      </span>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap px-3 py-3">
                     <a href={`tel:${r.phone}`} className="hover:text-gold">
                       {prettyPhone(r.phone)}

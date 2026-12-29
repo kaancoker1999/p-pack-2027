@@ -123,4 +123,12 @@ export const en: Dict = {
       },
     ],
   },
+  pass: {
+    show: 'Show this code at the door.',
+    personal: 'This code is yours only and works once. Do not share it: the first person to scan it gets in.',
+    used: 'This code has already been used to enter.',
+    qrLabel: 'Entry QR code',
+    invalid: 'This code is not valid',
+    invalidHint: 'Your payment may not be marked yet, or the link may be incomplete. Message your reference person.',
+  },
 };

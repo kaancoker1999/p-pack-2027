@@ -12,6 +12,8 @@ misafir adını, soyadını, telefonunu ve referans kişisini bırakır; gerisin
 | `/` | Tanıtım: geri sayım, "gece neler var" görselleri, mekan ve harita |
 | `/register` | Kayıt formu: isim, soyad, telefon, referans kişisi |
 | `/admin` | Kayıtlar (en yeni üstte), isme göre sıralı parti listesi, ödeme durumu (ödenmedi / nakit / IBAN), arama, filtre, silme, CSV, işlem kaydı |
+| `/admin/kapi` | Kapı ekranı: kamerayla QR okutma, isimle arama, kapıda ödeme, giriş geri alma |
+| `/kod/<kod>` | Misafirin kişiye özel giriş QR'ı (yalnızca ödeyenlerde görünür) |
 | `/kvkk` | Aydınlatma metni |
 
 > GitHub deposu eski adla (`p-pack-2027`) duruyor. Eski Vercel adresi (`p-pack-2027.vercel.app`) yeni adrese yönlenir.
@@ -43,7 +45,7 @@ npm run dev
 
 | Değişken | Açıklama |
 |---|---|
-| `SESSION_SECRET` | Admin oturum çerezinin imzası, en az 32 karakter. |
+| `SESSION_SECRET` | Admin oturum çerezinin imzası, en az 32 karakter. Giriş kodları da bundan üretilir: **değiştirirseniz yollanmış tüm kodlar geçersiz olur.** |
 | `ADMIN_USERS` | `kullanici:bcrypt_hash,kullanici2:bcrypt_hash` |
 | `NEXT_PUBLIC_SITE_URL` | Sitenin adresi, sonunda `/` olmadan (paylaşım önizlemeleri için). |
 | `LOCAL_STORE` | Yalnızca kendi bilgisayarınızda `1`. **Netlify'da tanımlamayın.** |
@@ -58,6 +60,8 @@ Kayıtlar Netlify'ın kendi deposunda, `party` adlı Blobs deposunda durur; ayr�
 |---|---|
 | `reg/<telefon rakamları>` | Bir kayıt (isim, soyad, telefon, referans, ödeme durumu). Anahtar telefon olduğu için aynı numara iki kez kaydolamaz. |
 | `log/<zaman>-<rastgele>` | İşlem kaydı (kim, ne zaman, ne yaptı) |
+| `in/<telefon rakamları>` | Kapıdan giriş (saat, okutan). Yalnızca yoksa yazılır: kod tek kullanımlıktır. |
+| `sent/<telefon rakamları>` | Giriş kodu WhatsApp'tan yollandı işareti |
 | `rl/<alan>/<pencere>/<ip özeti>` | Deneme sınırı sayaçları |
 
 Depoya bakmak için: `netlify blobs:list party`. Yedek almak için admin panelinden CSV indirin.

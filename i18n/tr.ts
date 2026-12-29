@@ -121,6 +121,14 @@ export const tr = {
       },
     ],
   },
+  pass: {
+    show: 'Kapıda bu kodu göster.',
+    personal: 'Bu kod sana özel ve tek kullanımlık. Kimseyle paylaşma, ilk okutan girer.',
+    used: 'Bu kodla giriş yapıldı.',
+    qrLabel: 'Giriş QR kodu',
+    invalid: 'Bu kod geçerli değil',
+    invalidHint: 'Ödemen işaretlenmemiş ya da link eksik olabilir. Referans kişine yaz.',
+  },
 } as const;
 
 type Widen<T> = T extends string

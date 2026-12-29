@@ -15,7 +15,7 @@ export async function middleware(req: NextRequest) {
   if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const url = req.nextUrl.clone();
   url.pathname = '/admin/login';
-  url.search = '';
+  url.search = pathname === '/admin/kapi' ? '?next=/admin/kapi' : '';
   return NextResponse.redirect(url);
 }
 

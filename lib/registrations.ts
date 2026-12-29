@@ -63,7 +63,8 @@ export async function deleteRegistration(id: string, admin: string): Promise<boo
   const store = kv();
   const before = await store.get<Registration>(key(id));
   if (!before) return false;
-  await store.del(key(id));
+  // Giriş ve "kod yollandı" işaretleri de silinir; aynı numara yeniden kaydolursa temiz başlar.
+  await Promise.all([store.del(key(id)), store.del(`in/${id}`), store.del(`sent/${id}`)]);
   await audit(admin, 'registration.delete', id, { name: `${before.firstName} ${before.lastName}`, invitedBy: before.invitedBy });
   return true;
 }
