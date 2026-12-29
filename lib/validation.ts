@@ -3,7 +3,7 @@ import { event } from '@/config/event';
 import { normalizePhone } from './phone';
 
 /** Ad / soyad: harf, boşluk, kesme ve tire */
-const namePart = z
+export const namePart = z
   .string()
   .trim()
   .min(2)

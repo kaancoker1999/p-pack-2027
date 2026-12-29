@@ -152,6 +152,16 @@ check('kapı görevlisi admin paneline giremez', (await Promise.all([staff, admi
 const mehmetCode = codeFor(fresh, idOf(fresh, 'Mehmet Ali'));
 check('kapı görevlisi ödemeyi işaretleyip içeri alır', (await (await door({ code: mehmetCode }, staff)).json()).result === 'UNPAID' && (await (await door({ code: mehmetCode, payment: 'cash' }, staff)).json()).result === 'OK');
 check('kapıdaki ödeme listeye ve işlem kaydına "kapı" adıyla geçer', (await page('/api/admin/export', admin)).includes('"Derin Kılıç","Nakit"') && (await page('/admin', admin)).includes('\\"admin\\":\\"kapı\\",\\"action\\":\\"registration.payment\\"'));
+const walk = (b, c = staff) => post('/api/door/new', b, c);
+const yeni = { firstName: 'Selin', lastName: 'Kapıdan', payment: 'iban' };
+check('kapıda yeni kişi: girişsiz 401, isimsiz / ödemesiz 400', (await walk(yeni, null)).status === 401 && (await walk({ ...yeni, lastName: '' })).status === 400 && (await walk({ ...yeni, payment: 'unpaid' })).status === 400);
+const added = await Promise.all([walk(yeni), walk({ ...yeni, firstName: 'Berk', payment: 'cash' })]).then((a) => Promise.all(a.map((x) => x.json())));
+check('kapıda iki yeni kişi aynı anda eklenir ve içeri girer', added.every((x) => x.result === 'OK') && added[0].code !== added[1].code && (await scan({ code: added[0].code })).result === 'USED');
+const doorPanel = await page('/admin', admin);
+const selin = idOf(doorPanel, 'Selin');
+check('yeni kişi listede, ödeme türü ve kapı ödemesi kayıtlı', (await page('/api/admin/export', admin)).includes('"Selin","Kapıdan"," ","Kapı","IBAN"') && (doorPanel.match(/\\"isNew\\":true/g) ?? []).length === 2 && doorPanel.includes('\\"isNew\\":false'), String(selin));
+const chk = (v, c = admin) => post(`/api/admin/registrations/${selin}/checked`, { checked: v }, c);
+check('admin "kontrol ettim" işaretler, görevli işaretleyemez', (await chk(true, staff)).status === 401 && (await chk(true)).status === 200 && (await page('/admin', admin)).includes('\\"checkedBy\\":\\"kaan\\"'));
 check('kapı görevlisi giriş geri alamaz', (await send('DELETE', '/api/door', { code: johnCode }, staff)).status === 401);
 const idZeynep = idOf(fresh, 'Zeynep');
 const zOld = codeFor(fresh, idZeynep);

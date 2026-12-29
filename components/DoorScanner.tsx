@@ -38,13 +38,15 @@ export default function DoorScanner({ staff = false }: { staff?: boolean }) {
   const last = useRef({ code: '', at: 0 });
   const [guests, setGuests] = useState<Guest[] | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [person, setPerson] = useState({ firstName: '', lastName: '' });
   const [checking, setChecking] = useState(false);
   const [q, setQ] = useState('');
   const [camera, setCamera] = useState<'starting' | 'on' | 'error'>('starting');
   const [cameraRun, setCameraRun] = useState(0);
 
-  const call = useCallback(async (method: 'GET' | 'POST' | 'DELETE', body?: object) => {
-    const res = await fetch('/api/door', {
+  const call = useCallback(async (method: 'GET' | 'POST' | 'DELETE', body?: object, path = '') => {
+    const res = await fetch(`/api/door${path}`, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),
@@ -99,6 +101,32 @@ export default function DoorScanner({ staff = false }: { staff?: boolean }) {
     },
     [call],
   );
+
+  const nameOk = [person.firstName, person.lastName].every((s) => /^[\p{L}\p{M}'’.\- ]{2,50}$/u.test(s.trim()));
+  const closeForm = () => {
+    setAdding(false);
+    setPerson({ firstName: '', lastName: '' });
+    lock.current = false;
+  };
+  async function addPerson(payment: 'cash' | 'iban') {
+    const name = `${person.firstName.trim()} ${person.lastName.trim()}`;
+    const same = guests?.find((g) => fold(g.name) === fold(name));
+    if (same && !confirm(`${same.name} listede zaten var (${same.inside ? 'içeride' : same.paid ? 'ödedi' : 'ödemedi'}).\nYine de yeni kişi olarak eklensin mi?`)) return;
+    setChecking(true);
+    try {
+      const r: Result = await call('POST', { ...person, payment }, '/new');
+      closeForm();
+      lock.current = true;
+      setResult(r);
+      void refresh();
+    } catch {
+      // Yanıt gelmediyse kayıt yine de açılmış olabilir: iki kez eklenmesin
+      await refresh();
+      alert('Bağlantı hatası. Tekrar eklemeden önce ismi listede arayın.');
+    } finally {
+      setChecking(false);
+    }
+  }
 
   // Yeşil ekran kendiliğinden kapanır; diğerlerinde kapıdaki kişinin dokunması beklenir.
   useEffect(() => {
@@ -269,6 +297,48 @@ export default function DoorScanner({ staff = false }: { staff?: boolean }) {
         </ul>
       )}
 
+      <button
+        onClick={() => {
+          lock.current = true;
+          setAdding(true);
+        }}
+        className="btn-gold mt-6 w-full"
+      >
+        Listede yok, yeni kişi ekle
+      </button>
+
+      {adding && (
+        <div role="dialog" aria-label="Yeni kişi" className="fixed inset-0 z-40 overflow-y-auto bg-ink px-4 pb-8 pt-6">
+          <div className="mx-auto max-w-md">
+            <h2 className="text-2xl font-bold">Yeni kişi</h2>
+            {todaysPrice('tr') && (
+              <p className="mt-1 text-lg">
+                Ücret: {todaysPrice('tr')} / {todaysPrice('en')}
+              </p>
+            )}
+            <label htmlFor="yeni-isim" className="label mt-6">
+              İsim
+            </label>
+            <input id="yeni-isim" className="field" value={person.firstName} onChange={(e) => setPerson((p) => ({ ...p, firstName: e.target.value }))} autoComplete="off" autoCapitalize="words" />
+            <label htmlFor="yeni-soyad" className="label mt-4">
+              Soyad
+            </label>
+            <input id="yeni-soyad" className="field" value={person.lastName} onChange={(e) => setPerson((p) => ({ ...p, lastName: e.target.value }))} autoComplete="off" autoCapitalize="words" />
+            <div className="mt-8 flex flex-col gap-3">
+              <button disabled={!nameOk || checking} onClick={() => addPerson('cash')} className="rounded-full bg-emerald-600 px-6 py-4 font-semibold disabled:opacity-40">
+                Nakit aldım, içeri al
+              </button>
+              <button disabled={!nameOk || checking} onClick={() => addPerson('iban')} className="rounded-full bg-sky-700 px-6 py-4 font-semibold disabled:opacity-40">
+                IBAN yolladı, içeri al
+              </button>
+              <button disabled={checking} onClick={closeForm} className="rounded-full border border-white/30 px-6 py-4">
+                Vazgeç
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {result && look && (
         <div role="alertdialog" aria-label={look.title} className={`fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 p-6 text-center ${look.bg}`}>
           <span className="text-8xl font-bold leading-none">{look.icon}</span>
@@ -297,7 +367,7 @@ export default function DoorScanner({ staff = false }: { staff?: boolean }) {
                 Nakit aldım, içeri al
               </button>
               <button disabled={checking} onClick={() => submit(result.code, 'iban')} className="rounded-full bg-white px-6 py-4 font-semibold text-black disabled:opacity-50">
-                IBAN geldi, içeri al
+                IBAN yolladı, içeri al
               </button>
             </div>
           )}

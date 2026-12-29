@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac, timingSafeEqual } from 'crypto';
+import { audit } from './audit';
 import { kv } from './store';
 import { updateRegistration, type Payment, type Registration } from './registrations';
 
@@ -60,11 +61,51 @@ export async function enter(code: string, admin: string, payment?: Exclude<Payme
   if (row.payment === 'unpaid') {
     if (!payment) return { result: 'UNPAID', ...who };
     await updateRegistration(row.id, { payment }, admin);
+    await recordDoorPayment(row.id, admin, false);
   }
   const stamp: Stamp = { at: new Date().toISOString(), by: admin };
   if (await kv().set(`in/${row.id}`, stamp, { onlyIfNew: true })) return { result: 'OK', ...who };
   const first = await getEntry(row.id);
   return { result: 'USED', ...who, at: first?.at ?? null, by: first?.by ?? null };
+}
+
+/** Kapıda alınan ödeme: adminler panelden tek tek kontrol eder. */
+export type DoorPayment = Stamp & { isNew: boolean; checkedBy: string | null };
+const recordDoorPayment = (id: string, by: string, isNew: boolean) =>
+  kv().set(`doorpay/${id}`, { at: new Date().toISOString(), by, isNew, checkedBy: null } satisfies DoorPayment);
+
+export async function doorPayments(): Promise<Map<string, DoorPayment>> {
+  const store = kv();
+  const keys = await store.list('doorpay/');
+  const rows = await Promise.all(keys.map(async (k) => [k.slice('doorpay/'.length), await store.get<DoorPayment>(k, { exists: true })] as const));
+  return new Map(rows.filter((x): x is readonly [string, DoorPayment] => x[1] !== null));
+}
+
+export async function checkDoorPayment(id: string, checkedBy: string | null): Promise<boolean> {
+  const before = await kv().get<DoorPayment>(`doorpay/${id}`);
+  if (!before) return false;
+  await kv().set(`doorpay/${id}`, { ...before, checkedBy });
+  return true;
+}
+
+/** Listede olmayan kişi. Telefon sorulmaz; kimlik 99 + zaman damgasıdır (15 hane, gerçek numarayla çakışmaz). */
+export async function addAtDoor(
+  input: { firstName: string; lastName: string; payment: Exclude<Payment, 'unpaid'> },
+  by: string,
+): Promise<DoorResult> {
+  const store = kv();
+  const now = new Date();
+  const base = { ...input, phone: '', invitedBy: 'Kapı', locale: 'tr' as const, gender: null, createdAt: now.toISOString() };
+  let row: Registration;
+  let n = now.getTime();
+  do row = { id: `99${n++}`, ...base };
+  while (!(await store.set(`reg/${row.id}`, row, { onlyIfNew: true })));
+  await Promise.all([
+    store.set(`in/${row.id}`, { at: now.toISOString(), by } satisfies Stamp),
+    recordDoorPayment(row.id, by, true),
+    audit(by, 'door.new', row.id, { name: `${row.firstName} ${row.lastName}`, from: 'unpaid', to: row.payment }),
+  ]);
+  return { result: 'OK', code: passCode(row), name: `${row.firstName} ${row.lastName}`, invitedBy: row.invitedBy };
 }
 
 export const undoEntry = (id: string) => kv().del(`in/${id}`);

@@ -9,7 +9,7 @@ export type Registration = {
   id: string;
   firstName: string;
   lastName: string;
-  /** +905321234567 */
+  /** +905321234567; kapıda eklenen kişilerde boş */
   phone: string;
   invitedBy: string;
   locale: 'tr' | 'en';
@@ -64,7 +64,7 @@ export async function deleteRegistration(id: string, admin: string): Promise<boo
   const before = await store.get<Registration>(key(id));
   if (!before) return false;
   // Giriş ve "kod yollandı" işaretleri de silinir; aynı numara yeniden kaydolursa temiz başlar.
-  await Promise.all([store.del(key(id)), store.del(`in/${id}`), store.del(`sent/${id}`)]);
+  await Promise.all([store.del(key(id)), store.del(`in/${id}`), store.del(`sent/${id}`), store.del(`doorpay/${id}`)]);
   await audit(admin, 'registration.delete', id, { name: `${before.firstName} ${before.lastName}`, invitedBy: before.invitedBy });
   return true;
 }

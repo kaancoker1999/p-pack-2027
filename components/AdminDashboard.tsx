@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { guessGender, type Gender } from '@/lib/gender';
 
 type Payment = 'unpaid' | 'cash' | 'iban';
@@ -20,6 +20,8 @@ type Registration = {
   passUrl: string;
   sent: boolean;
   inside: boolean;
+  /** Ödeme kapıda alındıysa */
+  doorPay: { at: string; by: string; isNew: boolean; checkedBy: string | null } | null;
 };
 type LogEntry = { id: number; admin: string; action: string; details: Record<string, unknown> | null; at: string };
 
@@ -49,6 +51,7 @@ const ACTIONS: Record<string, string> = {
   'admin.login': 'Admin girişi',
   'registration.delete': 'Kayıt silindi',
   'registration.payment': 'Ödeme durumu değişti',
+  'door.new': 'Kapıda yeni kişi eklendi',
   'door.undo': 'Kapı girişi geri alındı',
   'registrations.export': 'Parti listesi indirildi',
 };
@@ -74,7 +77,7 @@ const byName = (a: Registration, b: Registration) =>
 
 export default function AdminDashboard({ data, initialQuery }: { data: AdminData; initialQuery: string }) {
   const router = useRouter();
-  const [tab, setTab] = useState<'list' | 'party' | 'log'>('party');
+  const [tab, setTab] = useState<'list' | 'party' | 'door' | 'log'>('party');
   const [q, setQ] = useState(initialQuery);
   const [inviter, setInviter] = useState('ALL');
   const [payFilter, setPayFilter] = useState<'ALL' | 'PAID' | 'unpaid' | 'NOTSENT'>('ALL');
@@ -117,7 +120,7 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
       if (inviter !== 'ALL' && r.invitedBy !== inviter) return false;
       if (payFilter === 'PAID' && r.payment === 'unpaid') return false;
       if (payFilter === 'unpaid' && r.payment !== 'unpaid') return false;
-      if (payFilter === 'NOTSENT' && (r.payment === 'unpaid' || r.sent)) return false;
+      if (payFilter === 'NOTSENT' && (r.payment === 'unpaid' || r.sent || !r.phone)) return false;
       if (!needle) return true;
       if (norm(`${r.firstName} ${r.lastName} ${r.invitedBy}`).includes(needle)) return true;
       return digits.length >= 3 && r.phone.replace(/\D/g, '').includes(digits);
@@ -165,6 +168,24 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
     }
   }
 
+  async function setChecked(r: Registration, checked: boolean) {
+    setBusy(r.id);
+    setFlash(null);
+    try {
+      const res = await fetch(`/api/admin/registrations/${r.id}/checked`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ checked }),
+      });
+      if (!res.ok) throw new Error();
+      router.refresh();
+    } catch {
+      setFlash({ ok: false, text: `${r.firstName} ${r.lastName}: kontrol işareti kaydedilemedi.` });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function cycleGender(r: Registration & { g: Gender }) {
     const gender = NEXT_GENDER[r.g];
     setPendingGender((p) => ({ ...p, [r.id]: gender }));
@@ -205,6 +226,15 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
     await fetch('/api/admin/logout', { method: 'POST' });
     window.location.assign('/admin/login');
   };
+
+  const doorPaid = regs.filter((r) => r.doorPay).sort((a, b) => b.doorPay!.at.localeCompare(a.doorPay!.at));
+  const unchecked = doorPaid.filter((r) => !r.doorPay!.checkedBy).length;
+  // Parti gecesi bu sekme açık kalırsa yeni ödemeler kendiliğinden düşer
+  useEffect(() => {
+    if (tab !== 'door') return;
+    const id = setInterval(() => document.visibilityState === 'visible' && router.refresh(), 30_000);
+    return () => clearInterval(id);
+  }, [tab, router]);
 
   const total = regs.length;
   const paid = counts.cash + counts.iban;
@@ -262,7 +292,7 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
                 key={name}
                 onClick={() => {
                   setInviter(inviter === name ? 'ALL' : name);
-                  if (tab === 'log') setTab('party');
+                  if (tab === 'log' || tab === 'door') setTab('party');
                 }}
                 className={`rounded-full border px-2.5 py-0.5 text-xs ${inviter === name ? 'border-gold bg-gold text-black' : 'border-white/15 hover:border-white/40'}`}
               >
@@ -280,11 +310,12 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
       )}
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <div className="flex rounded-full border border-white/15 p-0.5 text-sm">
+        <div className="flex flex-wrap rounded-3xl border border-white/15 p-0.5 text-sm">
           {(
             [
               ['party', 'Parti listesi'],
               ['list', `Kayıtlar (${total})`],
+              ['door', unchecked ? `Kapı ödemeleri (${unchecked})` : 'Kapı ödemeleri'],
               ['log', 'İşlem kaydı'],
             ] as const
           ).map(([k, label]) => (
@@ -293,7 +324,7 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
             </button>
           ))}
         </div>
-        {tab !== 'log' && (
+        {(party || tab === 'list') && (
           <>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ara: isim, telefon, referans" className="field max-w-xs py-2 text-sm" aria-label="Ara" />
             <select value={inviter} onChange={(e) => setInviter(e.target.value)} className="field w-auto py-2 text-sm" aria-label="Referans filtresi">
@@ -313,7 +344,7 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
           </>
         )}
       </div>
-      {tab !== 'log' && (
+      {(party || tab === 'list') && (
         <p className="mt-3 text-xs text-white/50">
           {party ? `Parti listesi, isme göre A→Z sıralı. ${rows.length} / ${data.capacity} kişi.` : `Kayıtlar, en yeni üstte. ${rows.length} kişi gösteriliyor.`}
         </p>
@@ -396,7 +427,9 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
                   <td className="px-3 py-3 font-medium">{r.firstName}</td>
                   <td className="px-3 py-3 font-medium">{r.lastName}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-xs">
-                    {r.payment === 'unpaid' ? (
+                    {!r.phone ? (
+                      <span className="text-white/50">Kapıda eklendi</span>
+                    ) : r.payment === 'unpaid' ? (
                       <span className="text-white/50">Ödeme bekliyor</span>
                     ) : (
                       <span className="flex items-center gap-3">
@@ -445,6 +478,40 @@ export default function AdminDashboard({ data, initialQuery }: { data: AdminData
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {tab === 'door' && (
+        <div className="mt-4">
+          <p className="text-sm text-white/70">
+            Kapıda ödeyen {doorPaid.length} kişi: {doorPaid.filter((r) => r.payment === 'cash').length} nakit, {doorPaid.filter((r) => r.payment === 'iban').length} IBAN.
+            {unchecked > 0 && <strong className="text-white"> {unchecked} kişi kontrol bekliyor.</strong>}
+          </p>
+          <ul className="mt-3 divide-y divide-white/10 border-y border-white/10">
+            {doorPaid.length === 0 && <li className="py-8 text-center text-sm text-white/60">Kapıda ödeme alınınca burada görünür.</li>}
+            {doorPaid.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="font-medium">
+                    {r.firstName} {r.lastName}{' '}
+                    <span className={`ml-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${PAYMENT_STYLE[r.payment]}`}>{PAYMENT[r.payment]}</span>
+                  </p>
+                  <p className="mt-1 text-xs text-white/60">
+                    {dt(r.doorPay!.at)} · {r.doorPay!.isNew ? 'yeni kişi' : `listedeydi, referans ${r.invitedBy}`} · alan: {r.doorPay!.by}
+                  </p>
+                </div>
+                {r.doorPay!.checkedBy ? (
+                  <button onClick={() => setChecked(r, false)} disabled={busy !== null} title="İşareti kaldır" className="rounded-full border border-emerald-400/60 px-4 py-2 text-sm text-emerald-300 disabled:opacity-50">
+                    Kontrol edildi ✓ {r.doorPay!.checkedBy}
+                  </button>
+                ) : (
+                  <button onClick={() => setChecked(r, true)} disabled={busy !== null} className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold disabled:opacity-50">
+                    Kontrol ettim
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

@@ -13,7 +13,7 @@ misafir adını, soyadını, telefonunu ve referans kişisini bırakır; gerisin
 | `/register` | Kayıt formu: isim, soyad, telefon, referans kişisi |
 | `/admin` | Kayıtlar (en yeni üstte), isme göre sıralı parti listesi, ödeme durumu (ödenmedi / nakit / IBAN), arama, filtre, silme, CSV, işlem kaydı |
 | `/admin/kapi` | Kapı ekranı: kamerayla QR okutma, isimle arama, kapıda ödeme, giriş geri alma |
-| `/kapi` | Kapı görevlisinin ekranı: okutma, isimle arama, kapıda ödeme işaretleme. Panelden yollanan özel linkle (`/kapi/ac/...`) açılır |
+| `/kapi` | Kapı görevlisinin ekranı: okutma, isimle arama, kapıda ödeme, listede olmayanı ekleme. Panelden yollanan özel linkle (`/kapi/ac/...`) açılır |
 | `/kod/<kod>` | Misafirin kişiye özel giriş QR'ı (yalnızca ödeyenlerde görünür) |
 | `/kvkk` | Aydınlatma metni |
 
@@ -62,6 +62,7 @@ Kayıtlar Netlify'ın kendi deposunda, `party` adlı Blobs deposunda durur; ayr�
 | `reg/<telefon rakamları>` | Bir kayıt (isim, soyad, telefon, referans, ödeme durumu). Anahtar telefon olduğu için aynı numara iki kez kaydolamaz. |
 | `log/<zaman>-<rastgele>` | İşlem kaydı (kim, ne zaman, ne yaptı) |
 | `in/<telefon rakamları>` | Kapıdan giriş (saat, okutan). Yalnızca yoksa yazılır: kod tek kullanımlıktır. |
+| `doorpay/<kimlik>` | Kapıda alınan ödeme (saat, alan, yeni kişi mi, kontrol eden admin) |
 | `sent/<telefon rakamları>` | Giriş kodu WhatsApp'tan yollandı işareti |
 | `rl/<alan>/<pencere>/<ip özeti>` | Deneme sınırı sayaçları |
 
