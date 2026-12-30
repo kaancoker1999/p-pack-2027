@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { event } from '@/config/event';
 import { getI18n } from '@/i18n/server';
+import ClosedPage from '@/components/ClosedPage';
 import Countdown from '@/components/Countdown';
 import Footer from '@/components/Footer';
 import Header from '@/components/Header';
@@ -8,12 +9,14 @@ import HeroVideo from '@/components/HeroVideo';
 import { DjScene, ElegantScene, OpenBarScene } from '@/components/NightScenes';
 import PartyScene from '@/components/PartyScene';
 import Reveal from '@/components/Reveal';
+import { registrationOpen } from '@/lib/env';
 import { formatDayMonth, formatEventDate, formatEventTime, todaysPrice } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   const { t, locale } = await getI18n();
+  if (!registrationOpen()) return <ClosedPage t={t} locale={locale} />;
   const countdownLabels = { days: t.hero.days, hours: t.hero.hours, minutes: t.hero.minutes, seconds: t.hero.seconds };
   const eventDate = formatEventDate(locale);
   const price = todaysPrice(locale);

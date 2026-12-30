@@ -7,6 +7,10 @@ export const en: Dict = {
       '31 December 2026 at Vaniköy Evleri. Unlimited open bar, DJs and a New Year’s Eve that runs until sunrise. Sign up now.',
   },
   nav: { register: 'Sign Up', home: 'Home', language: 'Language' },
+  closed: {
+    title: 'Registration is closed',
+    text: 'We are no longer taking sign-ups. The entry code you were sent is still valid; show it at the door.',
+  },
   hero: {
     eyebrow: 'New Year’s Eve',
     untilMorning: 'sunrise',

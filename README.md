@@ -120,6 +120,7 @@ npm run e2e
 ```
 
 `npm run e2e` kayıt, doğrulama, mükerrer telefon, admin girişi, liste, ödeme durumu, CSV, silme ve hız sınırını baştan sona doğrular.
+**Kayıtlar kapalı** (31 Aralık 2026). Bu test için sunucuyu `REGISTRATION_OPEN=1 npm start -- -p 3100` ile başlatın; kapalı hali ardından `npm start -- -p 3101` + `node scripts/e2e-closed.mjs` ile sınanır.
 Test, `.env.local` içindeki `E2E_ADMIN_PASSWORD` değerini kullanır ve `LOCAL_STORE=1` ile çalışır.
 
 ## 9. Bilinmesi gerekenler

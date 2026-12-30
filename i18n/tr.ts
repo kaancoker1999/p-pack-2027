@@ -5,6 +5,10 @@ export const tr = {
       '31 Aralık 2026, Vaniköy Evleri. Sınırsız open bar, DJ’ler ve gün doğumuna kadar süren bir yılbaşı gecesi. Hemen kayıt ol.',
   },
   nav: { register: 'Kayıt Ol', home: 'Ana sayfa', language: 'Dil' },
+  closed: {
+    title: 'Kayıtlar kapandı',
+    text: 'Yeni kayıt alınmıyor. Sana yollanan giriş kodu geçerli; kapıda onu göster.',
+  },
   hero: {
     eyebrow: 'Yılbaşı Gecesi',
     untilMorning: 'gün doğumu',

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Cinzel, Inter, Playfair_Display } from 'next/font/google';
 import { getI18n } from '@/i18n/server';
-import { siteUrl } from '@/lib/env';
+import { registrationOpen, siteUrl } from '@/lib/env';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin', 'latin-ext'], variable: '--font-inter', display: 'swap' });
@@ -15,13 +15,14 @@ const cinzel = Cinzel({ subsets: ['latin'], weight: ['700'], variable: '--font-c
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getI18n();
+  const description = registrationOpen() ? t.meta.description : t.closed.title;
   return {
     metadataBase: new URL(siteUrl()),
     title: t.meta.title,
-    description: t.meta.description,
+    description,
     openGraph: {
       title: t.meta.title,
-      description: t.meta.description,
+      description,
       images: ['/poster.jpg'],
       locale: locale === 'tr' ? 'tr_TR' : 'en_GB',
       type: 'website',
